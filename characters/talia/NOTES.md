@@ -14,6 +14,7 @@ Everything Talia-specific lives in this folder, the same way as `characters/lucy
 | `checks.txt` | The self-test's checks of Capri's personality, changed in a copy of the code to fit Talia's text |
 | `CAPRI-LEFTOVERS.md` | What she inherited from Capri that may not suit her, with decisions waiting. Read it before drawing |
 | `krita/` | One ready-to-draw `.kra` per animation. Remake with `powershell -File characters\lucy\make-krita-files.ps1 -Out characters\talia\krita -Character Talia` |
+| `pack/` | A trial of her as a Capri companion pack (5 Dec). `characters/Make-CompanionPack.ps1 -Character talia -Out <file>` makes the `.capri-companion` from this and her `personality.md`. No art, greetings or voice yet |
 | `templates/` | Her shorter sitting and lying sheets (see below). They take the place of the same files in `characters/lucy/templates` |
 | `sprites/` | *(later)* her animations, same file names as `assets/sprites`, and the same sizes apart from her shorter sheets. `characters/lucy/ART.md` and `characters/lucy/templates` apply to her too |
 | `voice/` | *(later)* her spoken greetings |

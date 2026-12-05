@@ -84,8 +84,7 @@ namespace CapriDesktop
                 preferences.Motion = true;
 
                 // Opening: from her right-click menu, and with the real clock.
-                ToolStripMenuItem item = null;
-                foreach (ToolStripItem top in menu.Items) if (top.Text == "File editor") item = top as ToolStripMenuItem;
+                ToolStripMenuItem item = MenuRow("File editor");
                 if (item == null) throw new Exception("Her right-click menu has no File editor.");
                 if (fileEditor != null && !fileEditor.Over) throw new Exception("A file editor was already open.");
                 Stopwatch timed = Stopwatch.StartNew();
@@ -125,9 +124,9 @@ namespace CapriDesktop
                 if (Array.IndexOf(panel.Choices, "personality.md *") < 0) throw new Exception("An unsaved file has no star: " + string.Join(",", panel.Choices));
                 panel.Turn(1);
                 panel.Draft = "- They like café music.\r\n- 日本語 too.\r\n";
-                panel.Next();
+                panel.Turn(0);
                 if (panel.FileShown != "personality.md" || !panel.Draft.Contains("soft and calm") || File.ReadAllText(personality) != before || File.Exists(notes)) throw new Exception("Switching files lost a draft or wrote one.");
-                panel.Next();
+                panel.Turn(1);
                 if (!panel.Draft.Contains("café") || !panel.Dirty) throw new Exception("me.md lost its draft when switching.");
                 checks.Add("PASS file editor switches between personality.md and me.md, keeping each one's unsaved draft, with a star on it and nothing written");
 

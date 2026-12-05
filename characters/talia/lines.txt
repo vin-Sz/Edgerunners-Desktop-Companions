@@ -8,14 +8,14 @@
 ""Knew you couldn't resist me."" => ""Hah. Knew you'd look.""
 
 # Spotting Cyberpunk, and hearing its music (app/Capri.cs)
-"{ "Night City?! You're taking me home, choom.", "Ooh, Cyberpunk. Go wreck some corpos for me.", "[SIGNAL CORRUPTED] ...wait. I know that skyline." }" => "{ "Whoa, Night City! Looks way cleaner from here.", "Cyberpunk, huh? Don't go joinin' a gang. Trust me.", "...Wait. I know that skyline." }"
+"{ "Night City?! You're taking me home, choom.", "Ooh, Cyberpunk. Go wreck some corpos for me.", "[SIGNAL CORRUPTED] ...wait. I know that skyline.", "[SIGNAL CORRUPTED] ...jacking in. Mind if I ride along in your head?", "Slotting in behind your eyes. Night City, here we come.", "Scoot over, I'm riding shotgun in your skull tonight." }" => "{ "Whoa, Night City! Looks way cleaner from here.", "Cyberpunk, huh? Don't go joinin' a gang. Trust me.", "...Wait. I know that skyline." }"
 "{ "Wait, that's Night City. Turn it up.", "Ooh, my soundtrack. Preem taste.", "Now that's music. You're learning." }" => "{ "Wait, that's Night City. Turn it up!", "Ooh, preem track. Okay, ya got taste.", "Now that's music. You're learnin'." }"
 
 # PC lagging (app/Capri.cs)
 "{ "Your CPU's cooking, choom. Careful, I might go cyberpsycho.", "Everything's lagging. One more tab and I go full cyberpsycho.", "[SIGNAL CORRUPTED] ...this lag is making me cyberpsycho. Close something." }" => "{ "Your CPU's cookin'. Careful, I'm halfway to cyberpsycho already.", "Everything's laggin'. One more tab and I snap, I swear.", "Ugh, this lag's worse than my chrome on a bad day. Close somethin'." }"
 
 # Being thrown (app/Capri.cs)
-"{ "WHEEEE!", "Put me DOWN!", "Choom, I'm not a frisbee!", "AAAAAA!", "Not the hair!" }" => "{ "Whoa, whoa, whoa!", "Hey! Put me down!", "Choomie, I'm not a frisbee!", "AAAA! ...Hah! Okay, that was kinda fun.", "Watch the chrome, jerk!" }"
+"{ "WHEEEE!", "Put me DOWN!", "Choom, I'm not a frisbee!", "AAAAAA!", "Not the hair!", "I had a landing planned! Not this one!", "Gravity is not my friend!", "Who taught you to throw like that?!", "I'm a gremlin, not a grenade!", "Ten for distance, zero for kindness!", "My gyros! MY GYROS!" }" => "{ "Whoa, whoa, whoa!", "Hey! Put me down!", "Choomie, I'm not a frisbee!", "AAAA! ...Hah! Okay, that was kinda fun.", "Watch the chrome, jerk!" }"
 
 # Examples for game reactions, shown to the AI and never said out loud (app/Reactions.cs)
 "{ "did you SEE that??", "GET DOWN", "deleted.", "clean!!", "sit DOWN", "who's next??", "bodied, choom", "too easy", "no way you hit that", "oh that was filthy" }" => "{ "preem!", "ta-da!", "deleted.", "flatlined.", "too easy, huh?", "whoa, nice", "show-off", "that's gotta hurt", "hah! got 'em", "clean." }"

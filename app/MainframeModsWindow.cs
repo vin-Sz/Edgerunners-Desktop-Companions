@@ -73,8 +73,8 @@ namespace CapriDesktop
             {
                 List<ModListing> found = null;
                 string problem = null;
-                try { found = ModDirectory.Newer(ModDirectory.Updates(ModDirectory.Browse(), installed), installed, ModDownloads); }
-                catch (Exception error) { problem = DirectoryProblem(error, "Couldn't reach the mods directory: "); }
+                try { found = ModDirectory.Newer(ModDirectory.Updates(ModDirectory.BrowseNow(), installed), installed, ModDownloads); }
+                catch (Exception error) { problem = ModDirectory.Trouble(error); }
                 try
                 {
                     ModBack(delegate
@@ -202,12 +202,33 @@ namespace CapriDesktop
         private void BrowseMods()
         {
             float fit = SheetZoom(ModsSheet.Wide, ModsSheet.Tall);
-            if (browser != null && !browser.IsDisposed && browser.Zoom != fit) browser.Close();
+            if (browser != null && !browser.IsDisposed && !browser.Full && browser.Zoom != fit) browser.Close();
             bool fresh = browser == null || browser.IsDisposed;
             if (fresh) browser = new ModsSheet(this, fit);
             if (!browser.Visible) browser.Show(this);
             browser.Activate();
             if (fresh) browser.LoadMods();
+        }
+
+        // Full screen on the mods window (its full screen key, F11, maximising it or double-clicking it): it's built again
+        // at the size that fills its screen, centred on it, keeping the mods, pictures, search, filter, sort and page it
+        // showed. Doing it again, or Esc, puts it back to its usual size.
+        private void FullMods(bool on)
+        {
+            ModsSheet old = browser;
+            if (old == null || old.IsDisposed || old.Full == on) return;
+            Rectangle area = Screen.FromControl(old).Bounds;
+            float dpi = DeviceScale() * TextScale();
+            float fit = on ? Math.Max(0.75f, Math.Min(area.Width / (ModsSheet.Wide * dpi), area.Height / (ModsSheet.Tall * dpi)) * 0.96f) : SheetZoom(ModsSheet.Wide, ModsSheet.Tall);
+            ModsSheet sheet = new ModsSheet(this, fit);
+            sheet.Inline = old.Inline;
+            sheet.Full = on;
+            sheet.FullArea = area;
+            sheet.Take(old);
+            browser = sheet;
+            old.Close();
+            sheet.Show(this);
+            sheet.Activate();
         }
 
         private void PublishMod(int row)
@@ -222,6 +243,9 @@ namespace CapriDesktop
         private abstract class ModSheet : Form, LookWindow
         {
             internal readonly float Zoom;
+            // Full: this sheet fills its screen (FullArea), its page centred on it.
+            internal bool Full;
+            internal Rectangle FullArea;
             protected readonly Mainframe Frame;
             private readonly int designWide, designTall;
             // Checks run a sheet's directory work on the calling thread.
@@ -333,6 +357,13 @@ namespace CapriDesktop
             protected override void OnLoad(EventArgs e)
             {
                 base.OnLoad(e);
+                if (Full)
+                {
+                    int dx = (FullArea.Width - Width) / 2, dy = (FullArea.Height - Height) / 2;
+                    foreach (Control control in Controls) control.Location = new Point(control.Left + dx, control.Top + dy);
+                    Bounds = FullArea;
+                    return;
+                }
                 Rectangle area = Screen.FromControl(Frame).WorkingArea;
                 int x = Frame.Left + (Frame.Width - Width) / 2, y = Frame.Top + (int)(48 * ScaleOf(this));
                 Location = new Point(Math.Max(area.Left, Math.Min(area.Right - Width, x)), Math.Max(area.Top, Math.Min(area.Bottom - Height, y)));
@@ -356,12 +387,19 @@ namespace CapriDesktop
 
             protected override void OnKeyDown(KeyEventArgs e)
             {
-                if (e.KeyCode == Keys.Escape) { e.Handled = true; Close(); return; }
+                if (e.KeyCode == Keys.Escape) { e.Handled = true; if (Full) Enlarge(); else Close(); return; }
+                if (e.KeyCode == Keys.F11) { e.Handled = true; Enlarge(); return; }
                 base.OnKeyDown(e);
             }
 
+            // Full screen on or off, for a sheet that has it.
+            protected virtual void Enlarge() { }
+
             protected override void WndProc(ref Message message)
             {
+                // Maximising it (Win+Up) or double-clicking it, which would leave its page small in the corner of a big
+                // window, goes full screen instead.
+                if ((message.Msg == 0x0112 && (message.WParam.ToInt64() & 0xFFF0) == 0xF030) || message.Msg == 0x00A3) { Enlarge(); return; }
                 base.WndProc(ref message);
                 if (message.Msg == 0x0084 && message.Result == new IntPtr(1)) message.Result = new IntPtr(2);
             }
@@ -380,8 +418,14 @@ namespace CapriDesktop
             internal Image Image
             {
                 get { return image; }
-                set { if (image != value) { image = value; Invalidate(); } }
+                set { if (image != value) { image = value; Cursor = value != null ? Look.Hand : Cursors.Default; Invalidate(); } }
             }
+
+            private bool over;
+
+            protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); over = true; Invalidate(); }
+
+            protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); over = false; Invalidate(); }
 
             protected override void OnPaint(PaintEventArgs e)
             {
@@ -394,10 +438,87 @@ namespace CapriDesktop
                     graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
                     graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
                     graphics.DrawImage(image, (Width - wide) / 2, (Height - tall) / 2, wide, tall);
+                    // A magnifying glass in the corner says the picture opens bigger; hovering it says so in words.
+                    float s = ScaleOf(this), size = 20 * s, x = Width - size - 5 * s, y = Height - size - 5 * s;
+                    if (over)
+                    {
+                        float bar = 22 * s;
+                        using (Brush shade = new SolidBrush(Color.FromArgb(200, 10, 5, 10))) graphics.FillRectangle(shade, 0, Height - bar, Width, bar);
+                        TextRenderer.DrawText(graphics, Lingo.Of("CLICK TO ENLARGE"), Font, new Rectangle(0, (int)(Height - bar), Width, (int)bar), Cyan, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                    }
+                    else
+                    {
+                        graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                        using (Brush plate = new SolidBrush(Color.FromArgb(190, 10, 5, 10))) graphics.FillEllipse(plate, x, y, size, size);
+                        using (Pen pen = new Pen(Cyan, 1.6f * s))
+                        {
+                            graphics.DrawEllipse(pen, x + 4.5f * s, y + 4.5f * s, 8 * s, 8 * s);
+                            graphics.DrawLine(pen, x + 11.5f * s, y + 11.5f * s, x + 15.5f * s, y + 15.5f * s);
+                        }
+                    }
                 }
-                else TextRenderer.DrawText(graphics, "NO PREVIEW", Font, ClientRectangle, Faint, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-                using (Pen rim = new Pen(WellEdge)) graphics.DrawRectangle(rim, 0, 0, Width - 1, Height - 1);
+                else TextRenderer.DrawText(graphics, Lingo.Of("NO PREVIEW"), Font, ClientRectangle, Faint, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                using (Pen rim = new Pen(over && image != null ? Cyan : WellEdge)) graphics.DrawRectangle(rim, 0, 0, Width - 1, Height - 1);
             }
+        }
+
+        // A mod's picture in a pop-up three times the size of its card's, centred over the mods window. It borrows the card's
+        // picture, which the mods window keeps and disposes. A click anywhere closes it.
+        private sealed class PictureSheet : Form
+        {
+            private readonly Image picture;
+            private readonly string title;
+            private readonly float zoom;
+            private Rectangle shown;
+            private readonly float line;
+
+            internal PictureSheet(Image picture, string title, Size card, Rectangle over, float zoom, float unit)
+            {
+                this.picture = picture;
+                this.title = title;
+                this.zoom = zoom;
+                Text = title;
+                FormBorderStyle = FormBorderStyle.None;
+                StartPosition = FormStartPosition.Manual;
+                ShowInTaskbar = false;
+                KeyPreview = true;
+                DoubleBuffered = true;
+                BackColor = Ground;
+                Cursor = Look.Hand;
+                AccessibleName = title + " picture";
+                Rectangle screen = Screen.FromRectangle(over).WorkingArea;
+                int pad = (int)(14 * unit), top = (int)(42 * unit), foot = (int)(34 * unit);
+                line = Math.Max(1f, 2 * unit);
+                float room = Math.Min(Math.Min(card.Width * 3f, screen.Width * 0.92f - 2 * pad) / picture.Width, Math.Min(card.Height * 3f, screen.Height * 0.92f - top - foot) / picture.Height);
+                int wide = Math.Max(1, (int)(picture.Width * room)), tall = Math.Max(1, (int)(picture.Height * room));
+                shown = new Rectangle(pad, top, wide, tall);
+                Size size = new Size(wide + 2 * pad, tall + top + foot);
+                int x = over.Left + (over.Width - size.Width) / 2, y = over.Top + (over.Height - size.Height) / 2;
+                Bounds = new Rectangle(Math.Max(screen.Left, Math.Min(screen.Right - size.Width, x)), Math.Max(screen.Top, Math.Min(screen.Bottom - size.Height, y)), size.Width, size.Height);
+            }
+
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                Graphics graphics = e.Graphics;
+                graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                graphics.DrawImage(picture, shown);
+                using (Pen rim = new Pen(Rose, line)) graphics.DrawRectangle(rim, line / 2, line / 2, Width - line, Height - line);
+                using (Font big = Display(13f * zoom))
+                    TextRenderer.DrawText(graphics, title, big, new Rectangle(shown.Left, 0, shown.Width, shown.Top - (int)(line * 3)), White, TextFormatFlags.Left | TextFormatFlags.Bottom | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+                using (Font small = Look.Mono(8.5f * zoom, FontStyle.Regular, GraphicsUnit.Point))
+                    TextRenderer.DrawText(graphics, Lingo.Of("Click anywhere to close"), small, new Rectangle(0, shown.Bottom, Width, Height - shown.Bottom), Faint, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            }
+
+            protected override void OnMouseClick(MouseEventArgs e) { base.OnMouseClick(e); Close(); }
+
+            protected override void OnKeyDown(KeyEventArgs e)
+            {
+                if (e.KeyCode == Keys.Escape || e.KeyCode == Keys.Space || e.KeyCode == Keys.Enter) { e.Handled = true; Close(); return; }
+                base.OnKeyDown(e);
+            }
+
+            protected override void OnDeactivate(EventArgs e) { base.OnDeactivate(e); if (!IsDisposed) BeginInvoke(new MethodInvoker(Close)); }
         }
 
         private sealed class ModStars : Control
@@ -420,7 +541,7 @@ namespace CapriDesktop
             internal bool CanRate
             {
                 get { return canRate; }
-                set { canRate = value; TabStop = value; hover = 0; Cursor = value ? Cursors.Hand : Cursors.Default; Invalidate(); }
+                set { canRate = value; TabStop = value; hover = 0; Cursor = value ? Look.Hand : Cursors.Default; Invalidate(); }
             }
 
             internal void Pick(int stars) { if (canRate && Picked != null) Picked(stars); }
@@ -515,7 +636,7 @@ namespace CapriDesktop
 
             internal ModsSheet(Mainframe owner, float zoom) : base(owner, zoom, "Mods directory", "MODS DIRECTORY >", Wide, Tall)
             {
-                Words("Every mod is checked for malware before it goes up. Code mods still ask before they run.", 28, 52, 688, 16, Small(), Faint);
+                Words("Every mod is checked for malware before it goes up. Code mods and plug-ins still ask before they run.", 28, 52, 688, 16, Small(), Faint);
                 search = new Entry();
                 search.Bounds = Box(28, 74, 270, 26);
                 search.Cue = "Search name, author or description";
@@ -526,7 +647,7 @@ namespace CapriDesktop
                 for (int i = 0; i < filters.Length; i++)
                 {
                     int kind = i;
-                    filters[i] = Make(ModDirectory.Kinds[i], 306 + i * 82, 76, 76, 22, delegate { first = 0; filter = kind; Fill(); });
+                    filters[i] = Make(ModDirectory.Kinds[i], 306 + i * 68, 76, 64, 22, delegate { first = 0; filter = kind; Fill(); });
                     filters[i].AccessibleName = "Show " + ModDirectory.Kinds[i].ToLowerInvariant() + " in the mods directory";
                     filters[i].AccessibleDescription = "Mod filter";
                 }
@@ -544,6 +665,7 @@ namespace CapriDesktop
                     previews[i] = new ModPreview();
                     previews[i].Bounds = Box(x, y, CardWide, 110);
                     previews[i].Font = Small();
+                    previews[i].Click += delegate { ShowPicture(card); };
                     Controls.Add(previews[i]);
                     titles[i] = Words("", x, y + 114, CardWide, 20, Type(10.5f * zoom, true), White);
                     authors[i] = Words("", x, y + 136, CardWide, 16, Small(), Cyan);
@@ -569,8 +691,43 @@ namespace CapriDesktop
                 empty.TextAlign = ContentAlignment.MiddleCenter;
                 status = Words("", 28, 738, 688, 36, Font, Faint);
                 statusTimer.Tick += delegate { statusTimer.Stop(); status.Text = ""; };
+                Key grow = new Key();
+                grow.Bounds = Box(Wide - 84, 20, 26, 22);
+                grow.Glyph = 3;
+                grow.AccessibleName = "Full screen";
+                grow.Click += delegate { Enlarge(); };
+                details.SetToolTip(grow, "Full screen (F11)");
+                Controls.Add(grow);
                 Frame.Fit(this);
                 Fill();
+            }
+
+            protected override void Enlarge() { Frame.FullMods(!Full); }
+
+            // A sheet built for full screen (or back from it) takes over what this one showed, pictures and all.
+            internal void Take(ModsSheet old)
+            {
+                listings = old.listings;
+                statsLive = old.statsLive;
+                filter = old.filter;
+                order = old.order;
+                foreach (KeyValuePair<string, Image> kept in old.pictures) pictures[kept.Key] = kept.Value;
+                old.pictures.Clear();
+                asked.UnionWith(pictures.Keys);
+                search.Box.Text = old.search.Box.Text;
+                first = old.first;
+                Fill();
+                if (listings.Count == 0) LoadMods();
+            }
+
+            // A mod's picture, big, over its screen: a click anywhere or Esc closes it.
+            private void ShowPicture(int card)
+            {
+                ModListing listing = At(card);
+                Image picture = previews[card].Image;
+                if (listing == null || picture == null) return;
+                PictureSheet big = new PictureSheet(picture, listing.Title + (listing.Author.Length > 0 ? "  by " + listing.Author : ""), previews[card].Size, Bounds, Zoom, ScaleOf(this));
+                big.Show(this);
             }
 
             private void Says(string text, bool problem)
@@ -595,29 +752,36 @@ namespace CapriDesktop
             internal void LoadMods()
             {
                 int mine = ++ticket;
-                listings = new List<ModListing>();
-                statsLive = false;
-                first = 0;
                 Says("Looking in the mods directory...", false);
                 Fill();
                 Run(delegate
                 {
                     List<ModListing> found = null;
-                    string problem = null;
-                    try { found = ModDirectory.Browse(); }
-                    catch (Exception error) { problem = DirectoryProblem(error, "Couldn't reach the mods directory: "); }
-                    Back(delegate { if (mine == ticket) Showing(found, problem, mine); });
+                    string problem = null, trouble = null;
+                    try { found = ModDirectory.Browse(out trouble); }
+                    catch (Exception error) { problem = ModDirectory.Trouble(error); }
+                    Back(delegate { if (mine == ticket) Showing(found, problem ?? trouble, mine); });
                 });
             }
 
             private void Showing(List<ModListing> found, string problem, int mine)
             {
-                listings = found ?? new List<ModListing>();
+                if (found == null)
+                {
+                    Fill();
+                    Says(listings.Count > 0 ? problem + " Showing the list from before." : problem, true);
+                    return;
+                }
+                listings = found;
+                statsLive = false;
                 Fill();
-                if (problem != null) { Says(problem, true); return; }
-                if (listings.Count == 0) { Says("No mods in the directory yet.", false); return; }
-                statusTimer.Stop();
-                status.Text = "";
+                if (problem != null) Says(problem, true);
+                else if (listings.Count == 0) { Says("No mods in the directory yet.", false); return; }
+                else
+                {
+                    statusTimer.Stop();
+                    status.Text = "";
+                }
                 // Marks the cards of installed mods with a newer copy, without saying anything on her mods page.
                 Frame.LookForUpdates(true);
                 Run(delegate

@@ -41,7 +41,7 @@ namespace CapriDesktop
             {
                 if (riding) return "Already riding your cursor.";
                 PixelPoint? cursor = ReadMoveMouse();
-                if (cursor == null) return "Couldn't find your mouse on this desktop.";
+                if (cursor == null) return NoMouse(false);
                 StopMoves();
                 ComeBack();
                 Halt();
@@ -84,6 +84,13 @@ namespace CapriDesktop
         {
             try { return MouseAt != null ? MouseAt() : Mouse(); }
             catch (Exception) { return null; }
+        }
+
+        private string NoMouse(bool hopped)
+        {
+            if (OperatingSystem.IsLinux() && Desk is BareDesk && Environment.GetEnvironmentVariable("WAYLAND_DISPLAY") != null)
+                return "This Wayland desktop doesn't share your mouse position. Drag me where you want me.";
+            return hopped ? "Couldn't find your mouse. I've hopped off." : "Couldn't find your mouse on this desktop.";
         }
 
         private void ClearMoves()
@@ -176,7 +183,7 @@ namespace CapriDesktop
                 if (cursor == null)
                 {
                     HopOff();
-                    Talk.Notice("(move)", "Couldn't find your mouse. I've hopped off.");
+                    Talk.Notice("(move)", NoMouse(true));
                 }
                 else FollowCursor(cursor.Value, true);
             }
@@ -246,7 +253,7 @@ namespace CapriDesktop
 
         private string SitOn(string wanted, bool lie)
         {
-            if (Hands.OnMac && lie) return "Lying down on a window you name is only on Windows so far.";
+            if (Hands.OnMac && lie) return "Lying down on a window you name isn't on a Mac yet.";
             string name = Regex.Replace((wanted ?? "").Trim(), @"^(?:the|my|your|ur|our|that|this) | (?:window|app|application|game|tab)$", "", RegexOptions.IgnoreCase).Trim();
             if (name.Length == 0) return "Which window?";
             List<Ledge> ledges = Ledges();
@@ -409,7 +416,7 @@ namespace CapriDesktop
                     Hands.OnMac = platform;
                     foreach (string action in new[] { "sit_on", "lie_down", "sit_up", "walk_around", "wander", "ride_cursor", "hop_off" })
                         if (!Hands.KitFor().Has("move_yourself:" + action)) throw new Exception("The moves list was wrong for " + action + ".");
-                    if (platform && tool("lie_down", "Roblox") != "Lying down on a window you name is only on Windows so far.") throw new Exception("Mac named lying answered about sitting.");
+                    if (platform && tool("lie_down", "Roblox") != "Lying down on a window you name isn't on a Mac yet.") throw new Exception("Mac named lying answered about sitting.");
                     if (tool("walk_around", null) != "Going for a little walk." || !pet.walking || pet.clip != pet.walk) throw new Exception("Walk did not start from her tool.");
                     settle();
                     pet.Move(pet.Seated(Math.Min(pet.seat.Right, area.Right) - pet.Px(pet.body.Size * 0.41) - pet.Px(8) - 1, pet.seat.Y));
@@ -460,6 +467,8 @@ namespace CapriDesktop
                         settle();
                     }
                 }
+                if (!Limbs.MoveFailed("Lying down on a window you name isn't on a Mac yet.") || Array.Exists(new[] { "Lying down.", "Sitting up.", "Sitting on your Roblox window.", "Going for a little walk.", "Off somewhere else.", "Hopped off your cursor." }, Limbs.MoveFailed))
+                    throw new Exception("The phone's pose result check misread her real pose answers.");
                 Hands.OnMac = false;
                 if (tool("sit_on", "my Roblox window") != "Sitting on your Roblox window." || !pet.askedHop) throw new Exception("Named seating did not use the tool.");
                 settle();
@@ -561,6 +570,7 @@ namespace CapriDesktop
                 checks.Add("PASS asked moves on Mac and Linux use her walk, perch and laydown clips, keep her in the work area, land on real seats and stop for dragging, naps and work");
                 checks.Add("PASS sit up and hop off end their moves, losing the cursor drops her safely, Linux finds a named window and Mac keeps its named window gap");
                 checks.Add("PASS non-job tools and Mac shortcuts keep moves running, job input holds stop moves, background stops post without waiting, and rides restore hologram click-through");
+                checks.Add("PASS the phone's pose result check reads her Mac named-lying refusal as failed and her sit, lie, walk, wander and hop answers as done");
                 fake.Shown.Clear();
                 pet.desktopDrag = pet.desktopReleased = false;
                 pet.pressed = pet.dragging = false;
@@ -702,6 +712,7 @@ namespace CapriDesktop
             bool pressed = pet.pressed, dragging = pet.dragging, riding = pet.riding, lying = pet.lying;
             Action outro = pet.outro;
             Clip clip = pet.clip;
+            bool? sulkLeft = pet.sulkLeft;
             int savedX = pet.Saved.X, savedY = pet.Saved.Y;
             bool placed = pet.Saved.Placed;
             try
@@ -781,10 +792,27 @@ namespace CapriDesktop
                     if (!strolled || pet.FacingLeft != towardLeft || (towardLeft ? walkEnd < edge.Left + lead : walkEnd > edge.Right - lead)) walkFits = false;
                     pet.EndWalk();
                 }
-                bool standsRight = sitsLeftAt(main, 5, false);
-                pet.seat = null;
+                pet.sulkLeft = null;
+                Func<PixelRect, int, bool, bool> floatsLeftAt = (area, eighths, left) =>
+                {
+                    pet.MoveArea = area;
+                    pet.seat = null;
+                    pet.body.FacingLeft = left;
+                    pet.Move(new PixelPoint(area.X + area.Width * eighths / 8 - pet.Px(pet.body.Size / 2), area.Y + area.Height / 2));
+                    PixelPoint stoodAt = pet.anchor;
+                    pet.Face();
+                    if (pet.anchor != stoodAt) throw new Exception("Turning to face the middle moved her while she floated: " + stoodAt + " to " + pet.anchor + ".");
+                    return pet.FacingLeft;
+                };
+                bool floatsMiddle = !floatsLeftAt(main, 2, true) && !floatsLeftAt(main, 2, false) && floatsLeftAt(main, 6, false) && floatsLeftAt(main, 6, true)
+                    && !floatsLeftAt(leftMonitor, 2, true) && floatsLeftAt(leftMonitor, 6, false) && !floatsLeftAt(rightMonitor, 2, true) && floatsLeftAt(rightMonitor, 6, false);
+                floatsLeftAt(main, 6, false);
+                PixelPoint floatedAt = pet.anchor;
+                pet.Save();
+                pet.body.FacingLeft = false;
+                pet.Move(new PixelPoint(pet.Saved.X, pet.Saved.Y));
                 pet.Face();
-                standsRight = standsRight && !pet.FacingLeft;
+                floatsMiddle = floatsMiddle && pet.anchor == floatedAt && pet.FacingLeft;
                 bool otherMiddle = !sitsLeftAt(leftMonitor, 2, true) && sitsLeftAt(leftMonitor, 6, false) && !sitsLeftAt(rightMonitor, 2, true) && sitsLeftAt(rightMonitor, 6, false);
                 realScreen = true;
                 int realScreens = 0;
@@ -798,8 +826,8 @@ namespace CapriDesktop
                 realScreen = false;
                 PixelRect wide = new PixelRect(0, 0, 3840, 1080);
                 bool keepsWay = !SitsLeft(1940, wide, 240, false) && SitsLeft(1900, wide, 240, true) && !SitsLeft(-500, main, 240, true);
-                if (!mainMiddle || !savedHip || !standsRight || !walkKept || !walkFits || !otherMiddle || !realMiddle || !keepsWay) throw new Exception("Facing the middle went wrong: main " + mainMiddle + ", saved hip " + savedHip + ", standing " + standsRight + ", walk kept her hip " + walkKept + ", walk fits the window " + walkFits + ", second monitor " + otherMiddle + ", real screens " + realMiddle + " of " + realScreens + ", near the middle " + keepsWay + ".");
-                checks.Add("PASS sitting she faces the middle of her screen: right on its left half and left on its right half, without leaving her spot, on a second monitor left or right of the main one and on each of this desktop's own screens, and saving her spot sitting or lying so she comes back with her hip where it was; a walk turns her toward where she goes, keeps her body on the window, and starts and ends with her hip in place; standing she still only turns at the right edge");
+                if (!mainMiddle || !savedHip || !floatsMiddle || !walkKept || !walkFits || !otherMiddle || !realMiddle || !keepsWay) throw new Exception("Facing the middle went wrong: main " + mainMiddle + ", saved hip " + savedHip + ", floating " + floatsMiddle + ", walk kept her hip " + walkKept + ", walk fits the window " + walkFits + ", second monitor " + otherMiddle + ", real screens " + realMiddle + " of " + realScreens + ", near the middle " + keepsWay + ".");
+                checks.Add("PASS sitting she faces the middle of her screen: right on its left half and left on its right half, without leaving her spot, on a second monitor left or right of the main one and on each of this desktop's own screens, and saving her spot sitting or lying so she comes back with her hip where it was; a walk turns her toward where she goes, keeps her body on the window, and starts and ends with her hip in place; floating she faces the middle too, turns without moving, and comes back where she floated");
                 if (realScreens < 2) checks.Add("LIMIT facing the middle on a real second monitor: this desktop has " + realScreens + " screen" + (realScreens == 1 ? "" : "s") + ", so a second one was checked with made-up monitors");
             }
             finally
@@ -816,6 +844,7 @@ namespace CapriDesktop
                 pet.pressed = pressed; pet.dragging = dragging; pet.riding = riding; pet.lying = lying;
                 pet.outro = outro;
                 pet.clip = clip;
+                pet.sulkLeft = sulkLeft;
                 pet.Saved.X = savedX; pet.Saved.Y = savedY; pet.Saved.Placed = placed;
             }
         }

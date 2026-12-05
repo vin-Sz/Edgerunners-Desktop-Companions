@@ -19,7 +19,7 @@
 "Capri says" => "Talia says"
 "Capri mini player" => "Talia mini player"
 "Capri is replying slowly" => "Talia is replying slowly"
-"Capri could not start" => "Talia could not start"
+"StartCaption = "Capri couldn't start"" => "StartCaption = "Talia couldn't start""
 "Capri closed while starting" => "Talia closed while starting"
 "Capri started fresh" => "Talia started fresh"
 "outside Capri" => "outside Talia"

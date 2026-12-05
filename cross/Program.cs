@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Threading;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -16,6 +17,7 @@ namespace CapriDesktop
     {
         internal static string Smoke;
         internal static bool ConnectChatGPT;
+        internal static bool Companion;
         // Smoke checks turn this on to run Guard's catch path, which otherwise rethrows in smoke runs so a bug fails them.
         internal static bool Catching;
         internal static int[] Shelf;
@@ -26,7 +28,10 @@ namespace CapriDesktop
         private static int Main(string[] args)
         {
             ConnectChatGPT = Array.IndexOf(args, "--connect-chatgpt") >= 0;
+            Mods.NoneThisRun = Array.IndexOf(args, "--no-mods") >= 0 && Array.IndexOf(args, "--smoke") < 0;
             if (args.Length > 0 && args[0] == "--hook") return HuskHook.Run(args.Length > 1 ? args[1] : "");
+            if (args.Length > 0 && args[0] == "--companion") return CompanionCli.Run(args);
+            for (int i = 0; i < args.Length; i++) if (args[i] == "--companion-bridge") Companion = true;
             Desk.Niri = () => NiriDesktop.Start() is NiriDesktop niri ? new NiriDesk(niri) : null;
             NativeFontBootstrap.Initialize();
             if (args.Length >= 5 && args[0] == "--shelf")
@@ -92,6 +97,16 @@ namespace CapriDesktop
                 Crashed(error);
             }
         }
+
+        internal static async Task GuardAsync(Func<Task> work)
+        {
+            try { await work(); }
+            catch (Exception error)
+            {
+                if (Smoke != null && !Catching) throw;
+                Crashed(error);
+            }
+        }
     }
 
     internal sealed class CapriApp : Application
@@ -114,7 +129,7 @@ namespace CapriDesktop
                 if (OperatingSystem.IsMacOS()) pet.AttachMacQuit();
                 NativeMenu menu = pet.TrayMenu();
                 TrayIcon tray = new TrayIcon();
-                using (Stream chip = typeof(CapriApp).Assembly.GetManifestResourceStream("Capri.Chip.png")) tray.Icon = new WindowIcon(new Bitmap(chip));
+                using (Stream chip = typeof(CapriApp).Assembly.GetManifestResourceStream("Capri.Icon.png")) tray.Icon = new WindowIcon(new Bitmap(chip));
                 tray.ToolTipText = "Capri";
                 tray.Menu = menu;
                 tray.Clicked += delegate { pet.OpenMainframe(); };

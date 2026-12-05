@@ -25,7 +25,9 @@
 ""BRAIN VOICE CAPRI"" => ""BRAIN VOICE TALIA""
 ""CAPRI VOICE BRAIN"" => ""TALIA VOICE BRAIN""
 "fromTitle != "CAPRI"" => "fromTitle != "TALIA""
-"CLIPS CAPRI WATCH" => "CLIPS TALIA WATCH"
-"WATCH CAPRI CLIPS" => "WATCH TALIA CLIPS"
+"UNINSTALL EDGERUNNERS DESKTOP WATCH" => "UNINSTALL TALIA WATCH"
+"WATCH CAPRI UNINSTALL" => "WATCH TALIA UNINSTALL"
 "HeldSection() == "CAPRI"" => "HeldSection() == "TALIA""
 "panel.Draft.Contains("You are Capri")" => "panel.Draft.Contains("You are Talia")"
+# Her start-failure notice has her name in its title (names.txt).
+""CAPRI COULDN'T START\nSomething went wrong" => ""TALIA COULDN'T START\nSomething went wrong"

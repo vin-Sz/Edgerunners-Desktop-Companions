@@ -5,6 +5,53 @@ Read one when you have 10 minutes. If something doesn't click, ask Claude about 
 
 ---
 
+## 5 Dec: Talia as a companion pack, to compare with her build
+
+**What changed:** `characters/talia/pack/companion.json` and `characters/Make-CompanionPack.ps1`, which zips it with her `personality.md` into `talia.capri-companion`. Import that in plain Capri 0.9.9 or later (Mainframe > CAPRI > Mods) and Capri steps aside for Talia until you turn the pack off.
+
+**What's in it:** her name and her current personality, word for word. **Left out on purpose, because they're yours to write or draw:** her three greetings (morning, late, any other time; without them she says plain ones), her voice, her palette colours and her art. A pack's art has to be Capri's exact sheet sizes, so your shorter 16-frame and double-size sheets wouldn't fit as they are.
+
+**How it compares with her build:** the pack is one small file anyone with Capri can use, and Lachy's updates never clash with it. Her build can change code, so only the build has her own error, refusal and pop-up lines, her name on the installer and settings of her own. In the pack those stay Capri's, and a few of his game, stream and screen-watching prompts still tell the AI it's Capri.
+
+**Not checked:** made and zipped here, not imported into a running Capri.
+
+**One idea worth knowing:** data versus code. A pack is only data (text and pictures) that Capri's code reads, which is why it's safe to share and why it can't do anything Capri's code doesn't already allow. A fork changes the code itself, which is more powerful and more work to keep up to date.
+
+---
+
+## 5 Dec: about 595 of Lachy's updates come in (his 0.9.9)
+
+**What changed:** nothing of yours. Sync upstream had failed every day since 20 Nov on clashes its script can't fix, so this merge was done by hand on a branch. His 1.0.0 release came out the same day from a separate branch, so it isn't in this one yet.
+
+**What clashed, and what was kept:**
+- `app/Talk.cs` and `cross/Talk.cs`: he now takes the speaker name from a companion pack. Ours shows the pack's name when one is on, and the character's own name ("TALIA: ") otherwise.
+- `app/Hands.cs` and `app/Player.cs`: **he added his own YouTube Music** (and Deezer), through music.youtube.com in the browser. Ours, through the YouTube Music for Desktop app, still plays and likes songs whenever that app's API is on. When it's off, his takes over. Both stay, so nothing you use stopped working, but keeping two is a choice you may want to revisit.
+- `app/Brain.cs`: his new lines, with our hook for her "no" line. `Safety` is untouched.
+- `.github/workflows/ci.yml`: his new CI, which builds once and runs the self-test in five parts side by side, because it no longer fits in one 45-minute run. Talia's self-test now does the same.
+- `README.md`, `ci/build-windows.ps1`, `cross/Capri.Cross.csproj`: the merge script's usual fixes.
+
+**Two things that matter before any release:**
+- **Capri.exe is now a tiny fixed starter**, and everything else is in `CapriCore.dll`. The starter is a ready-made file from his repo, so her icon and name don't go into Capri.exe any more. They still go into her core.
+- **Capri-Setup.exe now downloads Capri from Lachy's latest release.** It's also a ready-made file, with his address built in. A Talia installer made the current way would install Capri. This needs fixing before her first release, either by building our own copy of his setup from `native/setup` with our address, or by shipping her files without it.
+
+**Big news from him:** Capri can now wear a **companion pack** (`.capri-companion`), with its own name, personality, greetings, art and voice choice, and her safety lines kept. A **Companion Maker** in Mainframe makes one from a single drawing. See "Companion packs" in `mods/MODDING.md`. Talia could be one, with no separate build. It can't carry code, so her own error and pop-up lines would stay Capri's, and a few of his game and stream prompts still say Capri. Whether to try it is your call.
+
+**What GitHub's tests caught afterwards, all fixed on the same branch:**
+- His Linux check expects "youtube music" read as `youtubemusic`, so ours now does too.
+- His new backups (shards) put her personality and notes in Capri's shared folder. Two rules in `characters/own-files.txt` keep them in hers.
+- "Install Edgerunners Desktop" didn't fit his narrower installer button, so the button now just says Install or Remove. The title above it still names the app.
+- His self-test ran from too deep a folder, because of our long repo name, so `ci.yml` runs it from the short temp folder again.
+- His installer cuts "Capri " off its error titles by counting six letters, so bug-report details said "nners Desktop couldn't update". `characters/app.txt` now cuts the app's own name. A few self-test checks also needed the app's or Talia's name.
+- Eight swap rules no longer matched his reworded code, including where her chat history is saved, the app's autostart name and the sitting frame-rate rule. They're updated. Two frame rules are gone because his code now does the same thing itself.
+
+**One for you:** he added new lines to two of Capri's sets (six and three): being thrown ("I'm a gremlin, not a grenade!") and starting Cyberpunk ("Mind if I ride along in your head?"). Her build still uses only her five and three, so none of his new lines come out of her mouth. If you want more of hers there, the riding-in-your-head ones are a natural fit for her and Capri's history.
+
+**Not checked yet:** nothing here was compiled, because this cloud machine can't run the Windows compiler. GitHub's tests on the branch are the first check.
+
+**One idea worth knowing:** when two people build the same feature, merging keeps both copies unless someone chooses. Git saw his YouTube Music and ours as different lines, so it would happily have kept both fighting over the same words, "play numb on youtube music". The fix decides who answers: ours when its app is on, his otherwise.
+
+---
+
 ## 14 Nov: 647 of Lachy's updates come in (his 0.9.0)
 
 **What changed:** nothing of yours. The nightly Sync upstream had been failing since 6 Nov, because his updates clashed with ours in places the merge script has no safe fix for. This merge was done by hand in a separate folder, on the branch `merge-capri-nov14`.

@@ -7,11 +7,10 @@
 # Where it keeps settings and installs itself (%LOCALAPPDATA%\Edgerunners Desktop), its single-copy lock, autostart and uninstall entries
 "LocalApplicationData), "Capri"" => "LocalApplicationData), "Edgerunners Desktop""
 ""Local\\Capri." => ""Local\\EdgerunnersDesktop."
-"internal const string Name = "Capri";" => "internal const string Name = "Edgerunners Desktop";"
+"internal const string Name = "Capri", LinkName" => "internal const string Name = "Edgerunners Desktop", LinkName"
 "Uninstall\\Capri.Desktop"" => "Uninstall\\EdgerunnersDesktop""
 "key.SetValue("DisplayName", "Capri")" => "key.SetValue("DisplayName", "Edgerunners Desktop")"
 ""Capri.lnk"" => ""Edgerunners Desktop.lnk""
-"AssemblyTitle("Capri")" => "AssemblyTitle("Edgerunners Desktop")"
 "AssemblyProduct("Capri")" => "AssemblyProduct("Edgerunners Desktop")"
 "info.ProductName == "Capri"" => "info.ProductName == "Edgerunners Desktop""
 
@@ -41,9 +40,19 @@
 "removing Capri again" => "removing Edgerunners Desktop again"
 "Making a little room for Capri" => "Making a little room for Edgerunners Desktop"
 "Open Capri when finished" => "Open Edgerunners Desktop when finished"
+# The installer's button is only wide enough for a short name (the self-test checks it fits), so it says just Install or
+# Remove. The title above it still names the app. This line has to come before the one after it.
+"primary.Text = removing ? "Remove Capri" : "Install Capri";" => "primary.Text = removing ? "Remove" : "Install";"
 "Install Capri" => "Install Edgerunners Desktop"
 "Remove Capri" => "Remove Edgerunners Desktop"
 "INSTALL CAPRI" => "INSTALL EDGERUNNERS DESKTOP"
 "REMOVE CAPRI" => "REMOVE EDGERUNNERS DESKTOP"
 "CAPRI COULDN'T INSTALL" => "EDGERUNNERS DESKTOP COULDN'T INSTALL"
+# The self-test's checks of the installer's update and remove errors, whose title the app builds from its name.
+""update-invalid.png", "CAPRI COULDN'T UPDATE"" => ""update-invalid.png", "EDGERUNNERS DESKTOP COULDN'T UPDATE""
+""remove-not-capri.png", "CAPRI COULD NOT BE REMOVED"" => ""remove-not-capri.png", "EDGERUNNERS DESKTOP COULD NOT BE REMOVED""
 ""CAPRI\n" => ""EDGERUNNERS DESKTOP\n"
+
+# The installer's error details cut "Capri " off the front of its title, by length, so they cut the app's longer name instead.
+"ProblemKeys.For(caption.Substring(6), error, false)" => "ProblemKeys.For(caption.Substring("Edgerunners Desktop ".Length), error, false)"
+""| " + shape[0].Substring(6)" => ""| " + shape[0].Substring("Edgerunners Desktop ".Length)"

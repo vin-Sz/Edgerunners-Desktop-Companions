@@ -27,51 +27,92 @@ permissions:
   contents: read
 
 jobs:
-  windows:
+  # One build as Talia, so every part of the self-test runs the same files. Capri 0.9.9 split the self-test into parts
+  # that run side by side (see ci.yml), because the whole of it no longer fits in one 45-minute run.
+  build:
     runs-on: windows-2025
-    timeout-minutes: 45
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
+      - name: Build as Talia
+        shell: pwsh
+        run: |
+          # Keeps why the script stopped, so it shows on the summary page without a GitHub login.
+          try { ./ci/build-windows.ps1 -OutputDirectory "$env:RUNNER_TEMP\w" -Character talia }
+          catch {
+            $text = ($_.Exception.Message + "`n" + $_.InvocationInfo.PositionMessage) -replace '%', '%25' -replace "`r", '' -replace "`n", '%0A'
+            Write-Output "::error title=Talia build - why the script stopped::$text"
+            throw
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: talia-windows
+          path: |
+            ${{ runner.temp }}/w/Capri.exe
+            ${{ runner.temp }}/w/CapriCore.dll
+            ${{ runner.temp }}/w/Capri-Setup.exe
+          if-no-files-found: error
+
+  # The same five parts as Capri's ci.yml. They run in the runner's short temp folder, for the 260-letter path limit.
+  windows:
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: steps
+            args: --steps
+          - part: sections-0
+            args: --no-steps --shard 0/4
+          - part: sections-1
+            args: --no-steps --shard 1/4
+          - part: sections-2
+            args: --no-steps --shard 2/4
+          - part: sections-3
+            args: --no-steps --shard 3/4
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: talia-windows
+          path: ${{ runner.temp }}/w
       - name: Make the screen 1080p
         shell: powershell
         run: ./ci/wide-screen.ps1
-      # Same short temp folder as ci.yml, for the same 260-letter path limit.
-      - name: Build as Talia and self-test
+      - name: Self-test
         shell: pwsh
         run: |
-          # Keeps why the script stopped, so the next step can show it without a GitHub login.
-          try { ./ci/build-windows.ps1 -OutputDirectory "$env:RUNNER_TEMP\w" -Character talia -SmokeTest -SmokeSeconds 2100 }
-          catch {
-            ($_.Exception.Message + "`n" + $_.InvocationInfo.PositionMessage) | Set-Content -LiteralPath (Join-Path $env:RUNNER_TEMP 'why-it-stopped.txt')
-            throw
-          }
+          $out = Join-Path $env:RUNNER_TEMP 'w'
+          $runtime = Join-Path $out 'smoke\runtime'
+          $check = Start-Process -FilePath (Join-Path $out 'Capri.exe') -ArgumentList (@('--smoke-test', ('"' + $runtime + '"')) + '${{ matrix.args }}'.Split(' ')) -PassThru -WindowStyle Hidden
+          if (-not $check.WaitForExit(2100 * 1000)) { $check.Kill(); throw 'Self-test timed out.' }
+          if (Test-Path -LiteralPath (Join-Path $runtime 'smoke-test.txt')) { Get-Content -LiteralPath (Join-Path $runtime 'smoke-test.txt') }
+          else { throw 'Self-test wrote no results.' }
+          if ($check.ExitCode -ne 0) { throw 'Self-test failed.' }
       # Puts the reason on the run's summary page, where it can be read without opening the log.
       - name: Say what failed
         if: failure()
         shell: pwsh
         run: |
-          # The self-test writes to runtime and the installer check that follows it writes to package.
-          $reasons = [ordered]@{
-            'self-test' = Join-Path $env:RUNNER_TEMP 'w\smoke\runtime\failure.txt'
-            'installer check' = Join-Path $env:RUNNER_TEMP 'w\smoke\package\failure.txt'
-            'why the script stopped' = Join-Path $env:RUNNER_TEMP 'why-it-stopped.txt'
-          }
-          foreach ($part in $reasons.Keys) {
-            if (-not (Test-Path -LiteralPath $reasons[$part])) { continue }
-            $text = (Get-Content -LiteralPath $reasons[$part] -Raw) -replace '%', '%25' -replace "`r", '' -replace "`n", '%0A'
+          $runtime = Join-Path $env:RUNNER_TEMP 'w\smoke\runtime'
+          $why = Join-Path $runtime 'failure.txt'
+          if (Test-Path -LiteralPath $why) {
+            $text = (Get-Content -LiteralPath $why -Raw) -replace '%', '%25' -replace "`r", '' -replace "`n", '%0A'
             if ($text.Length -gt 3000) { $text = $text.Substring(0, 3000) }
-            Write-Output "::error title=Talia self-test - $part::$text"
+            Write-Output "::error title=Talia self-test ${{ matrix.part }}::$text"
           }
           # A check can fail without writing failure.txt, and then its reason is only in the results.
-          $results = Join-Path $env:RUNNER_TEMP 'w\smoke\runtime\smoke-test.txt'
+          $results = Join-Path $runtime 'smoke-test.txt'
           if (Test-Path -LiteralPath $results) {
             $lines = @(Get-Content -LiteralPath $results | Where-Object { $_ -match '^(FAIL |TOTAL )' })
             $text = ($lines -join "`n") -replace '%', '%25' -replace "`r", '' -replace "`n", '%0A'
             if ($text.Length -gt 3000) { $text = $text.Substring(0, 3000) }
-            if ($text) { Write-Output "::error title=Talia self-test - failed checks::$text" }
+            if ($text) { Write-Output "::error title=Talia self-test ${{ matrix.part }} - failed checks::$text" }
           }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: smoke-talia
+          name: smoke-talia-${{ matrix.part }}
           path: ${{ runner.temp }}/w/smoke
