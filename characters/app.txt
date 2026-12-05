@@ -51,3 +51,6 @@
 # The self-test's check of the installer's update error, whose title the app builds from its name.
 ""update-invalid.png", "CAPRI COULDN'T UPDATE"" => ""update-invalid.png", "EDGERUNNERS DESKTOP COULDN'T UPDATE""
 ""CAPRI\n" => ""EDGERUNNERS DESKTOP\n"
+
+# The installer's error details cut "Capri " off the front of its title, by length, so they cut the app's longer name instead.
+"ProblemKeys.For(caption.Substring(6), error, false)" => "ProblemKeys.For(caption.Substring("Edgerunners Desktop ".Length), error, false)"
