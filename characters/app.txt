@@ -7,11 +7,10 @@
 # Where it keeps settings and installs itself (%LOCALAPPDATA%\Edgerunners Desktop), its single-copy lock, autostart and uninstall entries
 "LocalApplicationData), "Capri"" => "LocalApplicationData), "Edgerunners Desktop""
 ""Local\\Capri." => ""Local\\EdgerunnersDesktop."
-"internal const string Name = "Capri";" => "internal const string Name = "Edgerunners Desktop";"
+"internal const string Name = "Capri", LinkName" => "internal const string Name = "Edgerunners Desktop", LinkName"
 "Uninstall\\Capri.Desktop"" => "Uninstall\\EdgerunnersDesktop""
 "key.SetValue("DisplayName", "Capri")" => "key.SetValue("DisplayName", "Edgerunners Desktop")"
 ""Capri.lnk"" => ""Edgerunners Desktop.lnk""
-"AssemblyTitle("Capri")" => "AssemblyTitle("Edgerunners Desktop")"
 "AssemblyProduct("Capri")" => "AssemblyProduct("Edgerunners Desktop")"
 "info.ProductName == "Capri"" => "info.ProductName == "Edgerunners Desktop""
 

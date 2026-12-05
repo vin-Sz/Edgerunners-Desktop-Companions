@@ -25,7 +25,7 @@
 ""BRAIN VOICE CAPRI"" => ""BRAIN VOICE TALIA""
 ""CAPRI VOICE BRAIN"" => ""TALIA VOICE BRAIN""
 "fromTitle != "CAPRI"" => "fromTitle != "TALIA""
-"UNINSTALL CAPRI WATCH" => "UNINSTALL TALIA WATCH"
+"UNINSTALL EDGERUNNERS DESKTOP WATCH" => "UNINSTALL TALIA WATCH"
 "WATCH CAPRI UNINSTALL" => "WATCH TALIA UNINSTALL"
 "HeldSection() == "CAPRI"" => "HeldSection() == "TALIA""
 "panel.Draft.Contains("You are Capri")" => "panel.Draft.Contains("You are Talia")"

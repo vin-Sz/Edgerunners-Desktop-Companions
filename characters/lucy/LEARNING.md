@@ -36,6 +36,15 @@ Read one when you have 10 minutes. If something doesn't click, ask Claude about 
 
 **Big news from him:** Capri can now wear a **companion pack** (`.capri-companion`), with its own name, personality, greetings, art and voice choice, and her safety lines kept. A **Companion Maker** in Mainframe makes one from a single drawing. See "Companion packs" in `mods/MODDING.md`. Talia could be one, with no separate build. It can't carry code, so her own error and pop-up lines would stay Capri's, and a few of his game and stream prompts still say Capri. Whether to try it is your call.
 
+**What GitHub's tests caught afterwards, all fixed on the same branch:**
+- His Linux check expects "youtube music" read as `youtubemusic`, so ours now does too.
+- His new backups (shards) put her personality and notes in Capri's shared folder. Two rules in `characters/own-files.txt` keep them in hers.
+- "Install Edgerunners Desktop" didn't fit his narrower installer button, so the button now just says Install or Remove. The title above it still names the app.
+- His self-test ran from too deep a folder, because of our long repo name, so `ci.yml` runs it from the short temp folder again.
+- Eight swap rules no longer matched his reworded code, including where her chat history is saved, the app's autostart name and the sitting frame-rate rule. They're updated. Two frame rules are gone because his code now does the same thing itself.
+
+**One for you:** he added six new lines to two of Capri's sets: being thrown ("I'm a gremlin, not a grenade!") and starting Cyberpunk ("Mind if I ride along in your head?"). Her build still uses only her five and three, so none of his new lines come out of her mouth. If you want more of hers there, the riding-in-your-head ones are a natural fit for her and Capri's history.
+
 **Not checked yet:** nothing here was compiled, because this cloud machine can't run the Windows compiler. GitHub's tests on the branch are the first check.
 
 **One idea worth knowing:** when two people build the same feature, merging keeps both copies unless someone chooses. Git saw his YouTube Music and ours as different lines, so it would happily have kept both fighting over the same words, "play numb on youtube music". The fix decides who answers: ours when its app is on, his otherwise.
