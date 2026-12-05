@@ -148,7 +148,7 @@ namespace CapriDesktop
                 said = Hands.Do("media", args);
                 if (said != "Removed the song from your likes." || pressed.Count != 1 || pressed[0] != "unlike") return "An unlike for Spotify went wrong: " + said;
 
-                if (!Hands.Direct("play numb on youtube music", out tool, out args) || tool != "play_music" || args.App != "youtube music" || args.Song != "numb") return "\"Play numb on YouTube Music\" read wrong: " + tool + " " + (args == null ? "" : args.App + " / " + args.Song);
+                if (!Hands.Direct("play numb on youtube music", out tool, out args) || tool != "play_music" || args.App != "youtubemusic" || args.Song != "numb") return "\"Play numb on YouTube Music\" read wrong: " + tool + " " + (args == null ? "" : args.App + " / " + args.Song);
                 Hands.Fetch = delegate { return "\"videoId\":\"kXYiU_JCYtU\""; };
                 sent.Clear();
                 said = Hands.Do("play_music", args);
