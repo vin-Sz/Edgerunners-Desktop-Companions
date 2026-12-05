@@ -62,18 +62,20 @@ jobs:
           - part: weak-pc
             args: --only SmokeWeakPc,SmokeWhySlow,SmokeLite,SmokeLiteUse,SmokeResources --machine 7.84,4,0.125
     steps:
+      # Our repo's long name, twice in the checkout path, takes Workspace's save paths past Windows' 260-letter limit,
+      # so this job runs from the runner's short temp folder.
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
         with:
           name: windows
-          path: out/windows
+          path: ${{ runner.temp }}/w
       - name: Full size screen
         shell: powershell
         run: ./ci/wide-screen.ps1
       - name: Smoke test
         shell: pwsh
         run: |
-          $out = [IO.Path]::GetFullPath('out/windows')
+          $out = (Join-Path $env:RUNNER_TEMP 'w')
           $runtime = Join-Path $out 'smoke\runtime'
           $check = Start-Process -FilePath (Join-Path $out 'Capri.exe') -ArgumentList (@('--smoke-test', ('"' + $runtime + '"')) + '${{ matrix.args }}'.Split(' ')) -PassThru -WindowStyle Hidden
           if (-not $check.WaitForExit(2100 * 1000)) { $check.Kill(); throw 'Runtime smoke test timed out.' }
@@ -87,7 +89,7 @@ jobs:
         if: matrix.part == 'sections-0'
         shell: pwsh
         run: |
-          $out = [IO.Path]::GetFullPath('out/windows')
+          $out = (Join-Path $env:RUNNER_TEMP 'w')
           $app = Join-Path $out 'Capri.exe'
           $package = Join-Path $out 'smoke\package'
           # Capri-Setup.exe only downloads her files, so the check runs her own installer: the starter with her core beside it.
@@ -109,14 +111,14 @@ jobs:
           # As in windows-setup: the installer Capri-Setup.exe hands over to, the starter with her core beside it.
           $staged = Join-Path $env:RUNNER_TEMP 'capri-setup'
           New-Item -ItemType Directory -Force $staged | Out-Null
-          Copy-Item out/windows/Capri.exe (Join-Path $staged 'Capri-Setup.exe')
-          Copy-Item out/windows/CapriCore.dll $staged
+          Copy-Item $env:RUNNER_TEMP/w/Capri.exe (Join-Path $staged 'Capri-Setup.exe')
+          Copy-Item $env:RUNNER_TEMP/w/CapriCore.dll $staged
           ./ci/test-package-marker.ps1 -Setup (Join-Path $staged 'Capri-Setup.exe')
       - name: Slowest smoke sections
         if: always()
         shell: pwsh
         run: |
-          $timings = 'out/windows/smoke/runtime/smoke-timings.txt'
+          $timings = Join-Path $env:RUNNER_TEMP 'w/smoke/runtime/smoke-timings.txt'
           if (-not (Test-Path -LiteralPath $timings)) { Write-Output 'No smoke-timings.txt'; exit 0 }
           $rows = Import-Csv -LiteralPath $timings -Delimiter "`t" | Sort-Object { [double]$_.own_ms } -Descending
           $total = ($rows | Measure-Object -Property own_ms -Sum).Sum / 1000
@@ -128,7 +130,7 @@ jobs:
         if: always()
         with:
           name: smoke-windows-${{ matrix.part }}
-          path: out/windows/smoke
+          path: ${{ runner.temp }}/w/smoke
 
   windows-total:
     needs: windows
