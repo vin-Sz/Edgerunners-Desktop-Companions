@@ -55,3 +55,4 @@
 
 # The installer's error details cut "Capri " off the front of its title, by length, so they cut the app's longer name instead.
 "ProblemKeys.For(caption.Substring(6), error, false)" => "ProblemKeys.For(caption.Substring("Edgerunners Desktop ".Length), error, false)"
+""| " + shape[0].Substring(6)" => ""| " + shape[0].Substring("Edgerunners Desktop ".Length)"
