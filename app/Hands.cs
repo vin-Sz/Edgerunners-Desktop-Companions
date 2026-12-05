@@ -4657,6 +4657,7 @@ namespace CapriDesktop
                 if (!found.Groups[3].Success && (Playable.IsMatch(target) || PlainGame.IsMatch(target) || Nickname(target) != null || Showing(target))) return false;
                 if (brainy && !ClearMusic(target, found.Groups[3].Success)) return false;
                 if (found.Groups[3].Success) args.App = Regex.Replace(found.Groups[3].Value.ToLowerInvariant(), @"\s+", "");
+                if (args.App == "youtubemusic") args.App = "youtube music";
                 if (Regex.IsMatch(target, @"^(music$|some music$|((a|any|some|random) )?(song|track|tune|music)s?$|(something|anything)\b(?!\s+by\s))", RegexOptions.IgnoreCase)) { tool = "play_music"; args.Kind = "song"; args.Song = Pick(); return true; }
                 Match kind = Regex.Match(target, @"^(?:(?:the|my|your)\s+)?(.+?)\s+(playlist|album)$", RegexOptions.IgnoreCase);
                 Match first = Regex.Match(target, @"^(?:the\s+)?(playlist|album)\s+(.+)$", RegexOptions.IgnoreCase);
@@ -5076,7 +5077,7 @@ namespace CapriDesktop
             if (tool == "nap") return string.IsNullOrEmpty(args.Action) || args.Action == "sleep" || args.Action == "wake";
             if (tool == "move_yourself") return Regex.IsMatch(args.Action ?? "", @"\A(come_here|other_screen|sit|sit_on|lie_down|sit_up|stand_up|walk_around|wander|hang|ride_cursor|hop_off|hide|show|move_mainframe)\z") && (args.Action != "sit_on" || Named(args.Window));
             if (tool == "animate") return Regex.IsMatch(args.Name ?? "", @"\A(idle|glitch|grin|blink|dance|stop_dancing" + SecretMoves + @")\z") || Mods.MoveNamed(args.Name) != null;
-            return tool == "play_music" && Named(args.Song) && (string.IsNullOrEmpty(args.Kind) || Regex.IsMatch(args.Kind, @"\A(song|playlist|album|artist)\z")) && (string.IsNullOrEmpty(args.App) || args.App == "spotify" || args.App == "youtube" || args.App == "applemusic" || args.App == "deezer" || args.App == "youtubemusic");
+            return tool == "play_music" && Named(args.Song) && (string.IsNullOrEmpty(args.Kind) || Regex.IsMatch(args.Kind, @"\A(song|playlist|album|artist)\z")) && (string.IsNullOrEmpty(args.App) || args.App == "spotify" || args.App == "youtube" || args.App == "applemusic" || args.App == "deezer" || args.App == "youtubemusic" || args.App == "youtube music");
         }
 
         // "Open Discord and Spotify" opens both, so nobody has to ask for each app on its own, and so does "open steam and then
@@ -6715,6 +6716,7 @@ namespace CapriDesktop
             if (string.IsNullOrWhiteSpace(song)) return "What should I play?";
             // YouTube Music for Desktop plays it when its API is on; otherwise Capri's own YouTube Music (music.youtube.com) does.
             bool music = (app == "youtube music" || app == "youtubemusic") && YouTubeMusic.Running();
+            if (app == "youtube music") app = "youtubemusic";
             if (music) app = "youtube";
             song = song.Trim();
             bool ownPlaylist = !songOnly && Regex.IsMatch(song, @"^my\s+", RegexOptions.IgnoreCase) && (kind == "playlist" || Regex.IsMatch(song, @"\s+playlist$", RegexOptions.IgnoreCase));
