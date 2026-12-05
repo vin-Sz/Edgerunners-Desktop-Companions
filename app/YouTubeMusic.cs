@@ -26,6 +26,9 @@ namespace CapriDesktop
             return liked.Success ? liked.Groups[1].Value == "true" : (bool?)null;
         }
 
+        // Whether the app and its API are on, so a play can go to it instead of Capri's own YouTube Music in the browser.
+        internal static bool Running() { return Call("/track/state", null) != null; }
+
         internal static bool SetLiked(bool want) { return Took(Call("/track/like", want ? "true" : "false")); }
 
         // Plays a song, or a song in its playlist. With neither, it opens the app's search for what they asked.

@@ -2,53 +2,157 @@ name: CI
 
 on:
   push:
-    branches-ignore: [gh-pages]
+    branches: [main, 'rc-*']
     paths-ignore: ['characters/**', 'reports/**', 'research_notes/**', 'README.md', 'CLAUDE.md']
   pull_request:
     paths-ignore: ['characters/**', 'reports/**', 'research_notes/**', 'README.md', 'CLAUDE.md']
   workflow_dispatch:
 
+# Only pull requests share a group, so a newer push replaces the older run. Every other run gets a group of its own:
+# GitHub cancels a waiting run when another joins its group, even with cancel-in-progress off, and main lost results that way.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
-  windows:
+  # One build, so both smoke halves and the release test the same Capri.exe.
+  windows-build:
     runs-on: windows-2025
-    timeout-minutes: 45
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
-      - name: Full size screen
-        shell: powershell
-        run: ./ci/wide-screen.ps1
-      # Built in the runner's short temp folder: this repo's long name, twice in the checkout path, takes her "Hey Capri"
-      # download past Windows' 260-letter path limit under out/windows, so the pack reads as missing files.
-      - name: Build and smoke test
+      - name: Build
         shell: pwsh
-        run: ./ci/build-windows.ps1 -OutputDirectory "$env:RUNNER_TEMP\w" -SmokeTest -SmokeSeconds 2100
-      - name: Package marker
-        if: always()
-        shell: pwsh
-        run: |
-          $env:CAPRI_DISPOSABLE_USER = '1'
-          ./ci/test-package-marker.ps1 -Setup "$env:RUNNER_TEMP\w\Capri-Setup.exe"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: smoke-windows
-          path: ${{ runner.temp }}/w/smoke
+        run: ./ci/build-windows.ps1 -OutputDirectory out/windows
       # The files the smoke test ran, so a release can ship exactly those.
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
           name: windows
           path: |
-            ${{ runner.temp }}/w/Capri.exe
-            ${{ runner.temp }}/w/Capri-Setup.exe
-          if-no-files-found: warn
+            out/windows/Capri.exe
+            out/windows/CapriCore.dll
+            out/windows/Capri-Setup.exe
+          if-no-files-found: error
+
+  # --steps runs every step and each --shard runs a quarter of the sections, so the five parts together are the whole
+  # smoke test; ci/smoke-timings checks that every section lands in exactly one shard, and windows-total adds them up.
+  # weak-pc runs her brain, Lite mode and Resources sections again as the PC Lite mode is for: every reading says 8 GB,
+  # four threads and 128 MB of graphics memory, and a job object holds her to 7.84 GB of committed memory on four cores.
+  windows:
+    needs: windows-build
+    runs-on: windows-2025
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: steps
+            args: --steps
+          - part: sections-0
+            args: --no-steps --shard 0/4
+          - part: sections-1
+            args: --no-steps --shard 1/4
+          - part: sections-2
+            args: --no-steps --shard 2/4
+          - part: sections-3
+            args: --no-steps --shard 3/4
+          - part: weak-pc
+            args: --only SmokeWeakPc,SmokeWhySlow,SmokeLite,SmokeLiteUse,SmokeResources --machine 7.84,4,0.125
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+          path: out/windows
+      - name: Full size screen
+        shell: powershell
+        run: ./ci/wide-screen.ps1
+      - name: Smoke test
+        shell: pwsh
+        run: |
+          $out = [IO.Path]::GetFullPath('out/windows')
+          $runtime = Join-Path $out 'smoke\runtime'
+          $check = Start-Process -FilePath (Join-Path $out 'Capri.exe') -ArgumentList (@('--smoke-test', ('"' + $runtime + '"')) + '${{ matrix.args }}'.Split(' ')) -PassThru -WindowStyle Hidden
+          if (-not $check.WaitForExit(2100 * 1000)) { $check.Kill(); throw 'Runtime smoke test timed out.' }
+          if (Test-Path -LiteralPath (Join-Path $runtime 'smoke-test.txt')) { Get-Content -LiteralPath (Join-Path $runtime 'smoke-test.txt') }
+          else { throw 'Runtime smoke test wrote no results.' }
+          if ($check.ExitCode -ne 0) {
+              if (Test-Path -LiteralPath (Join-Path $runtime 'failure.txt')) { Get-Content -LiteralPath (Join-Path $runtime 'failure.txt') }
+              throw 'Runtime smoke test failed.'
+          }
+      - name: Installer check
+        if: matrix.part == 'sections-0'
+        shell: pwsh
+        run: |
+          $out = [IO.Path]::GetFullPath('out/windows')
+          $app = Join-Path $out 'Capri.exe'
+          $package = Join-Path $out 'smoke\package'
+          # Capri-Setup.exe only downloads her files, so the check runs her own installer: the starter with her core beside it.
+          $verify = Start-Process -FilePath $app -ArgumentList @('--verify', ('"' + $package + '"')) -PassThru -WindowStyle Hidden
+          if (-not $verify.WaitForExit(2100 * 1000)) { $verify.Kill(); throw 'Installer check timed out.' }
+          if ($verify.ExitCode -ne 0) {
+              if (Test-Path -LiteralPath (Join-Path $package 'failure.txt')) { Get-Content -LiteralPath (Join-Path $package 'failure.txt') }
+              throw 'Installer check failed.'
+          }
+          if ((Get-FileHash -LiteralPath (Join-Path $package 'Capri.exe')).Hash -ne (Get-FileHash -LiteralPath $app).Hash) { throw 'Installer payload differs from the app executable.' }
+          if ((Get-FileHash -LiteralPath (Join-Path $package 'CapriCore.dll')).Hash -ne (Get-FileHash -LiteralPath (Join-Path $out 'CapriCore.dll')).Hash) { throw 'Installer payload differs from her core.' }
+          Get-Content -LiteralPath (Join-Path $package 'packaging-test.txt')
+          Write-Output 'PASS installer payload matches the starter and her core'
+      - name: Package marker
+        if: always() && matrix.part == 'sections-0'
+        shell: pwsh
+        run: |
+          $env:CAPRI_DISPOSABLE_USER = '1'
+          # As in windows-setup: the installer Capri-Setup.exe hands over to, the starter with her core beside it.
+          $staged = Join-Path $env:RUNNER_TEMP 'capri-setup'
+          New-Item -ItemType Directory -Force $staged | Out-Null
+          Copy-Item out/windows/Capri.exe (Join-Path $staged 'Capri-Setup.exe')
+          Copy-Item out/windows/CapriCore.dll $staged
+          ./ci/test-package-marker.ps1 -Setup (Join-Path $staged 'Capri-Setup.exe')
+      - name: Slowest smoke sections
+        if: always()
+        shell: pwsh
+        run: |
+          $timings = 'out/windows/smoke/runtime/smoke-timings.txt'
+          if (-not (Test-Path -LiteralPath $timings)) { Write-Output 'No smoke-timings.txt'; exit 0 }
+          $rows = Import-Csv -LiteralPath $timings -Delimiter "`t" | Sort-Object { [double]$_.own_ms } -Descending
+          $total = ($rows | Measure-Object -Property own_ms -Sum).Sum / 1000
+          $lines = @("| section | parent | own s | inclusive s |", "|---|---|---:|---:|")
+          $lines += $rows | Select-Object -First 40 | ForEach-Object { '| {0} | {1} | {2:N1} | {3:N1} |' -f $_.section, $_.parent, ([double]$_.own_ms / 1000), ([double]$_.inclusive_ms / 1000) }
+          $lines = @("Timed sections: $($rows.Count), own time $([math]::Round($total)) s", '') + $lines
+          $lines | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-windows-${{ matrix.part }}
+          path: out/windows/smoke
+
+  windows-total:
+    needs: windows
+    if: always() && needs.windows.result != 'cancelled'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: smoke-windows-*
+          path: smoke
+      - name: All five parts and the weak PC lane ran and passed
+        run: |
+          for part in steps sections-0 sections-1 sections-2 sections-3 weak-pc; do
+            test -s "smoke/smoke-windows-$part/runtime/smoke-test.txt" || { echo "smoke-windows-$part has no report"; exit 1; }
+          done
+          cat smoke/smoke-windows-{steps,sections-0,sections-1,sections-2,sections-3}/runtime/smoke-test.txt > all.txt
+          grep '^TOTAL' smoke/smoke-windows-*/runtime/smoke-test.txt
+          passed=$(grep -c '^PASS' all.txt)
+          echo "PASS lines across all parts: $passed" | tee -a "$GITHUB_STEP_SUMMARY"
+          grep '^PASS weak PC lane' smoke/smoke-windows-weak-pc/runtime/smoke-test.txt | tee -a "$GITHUB_STEP_SUMMARY"
+          if grep -q '^FAIL' all.txt smoke/smoke-windows-weak-pc/runtime/smoke-test.txt; then grep -h '^FAIL' all.txt smoke/smoke-windows-weak-pc/runtime/smoke-test.txt; exit 1; fi
+          test "$passed" -ge 1850
+          test "${{ needs.windows.result }}" = success
 
   # Her silent install and uninstall change the runner's own Capri, so they get a fresh runner of their own.
   windows-setup:
@@ -58,13 +162,36 @@ jobs:
       - uses: actions/checkout@v5
       - name: Build
         shell: pwsh
-        run: ./ci/build-windows.ps1 -OutputDirectory "$env:RUNNER_TEMP\w"
+        run: ./ci/build-windows.ps1 -OutputDirectory out/windows
       - name: Silent install and uninstall
         shell: pwsh
         run: |
           $env:CAPRI_DISPOSABLE_USER = '1'
-          ./ci/test-silent-install.ps1 -Setup "$env:RUNNER_TEMP\w\Capri-Setup.exe"
-          ./ci/test-silent-uninstall.ps1 -Setup "$env:RUNNER_TEMP\w\Capri-Setup.exe"
+          # Capri-Setup.exe fetches her files from the latest release, so this runs the installer it hands over to:
+          # the starter saved as Capri-Setup.exe with her core beside it.
+          $staged = Join-Path $env:RUNNER_TEMP 'capri-setup'
+          New-Item -ItemType Directory -Force $staged | Out-Null
+          Copy-Item out/windows/Capri.exe (Join-Path $staged 'Capri-Setup.exe')
+          Copy-Item out/windows/CapriCore.dll $staged
+          ./ci/test-silent-install.ps1 -Setup (Join-Path $staged 'Capri-Setup.exe')
+          ./ci/test-silent-uninstall.ps1 -Setup (Join-Path $staged 'Capri-Setup.exe')
+
+  # A real install with dependencies, so a package missing from the plan lock fails here.
+  plan-lock:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Her plan bridge installs from its lock
+        run: |
+          set -e
+          python -m venv "$RUNNER_TEMP/plan"
+          "$RUNNER_TEMP/plan/bin/python" -m pip install --disable-pip-version-check --require-hashes --only-binary=:all: -r tools/plan-requirements.lock
+          "$RUNNER_TEMP/plan/bin/python" -m pip check --disable-pip-version-check
+          "$RUNNER_TEMP/plan/bin/python" -c "import authlib.jose, authlib.oidc.core, httpx"
 
   linux:
     runs-on: ubuntu-24.04
@@ -83,6 +210,8 @@ jobs:
           sudo apt-get update -q && sudo apt-get install -y --no-install-recommends libwayland-dev libxkbcommon-dev libxcb1-dev pkg-config
       - name: Focused Linux checks
         run: bash ci/check-linux.sh
+      - name: Smoke sections and shards
+        run: dotnet run --project ci/smoke-timings/SmokeTimingsTest.csproj -c Release -- "$RUNNER_TEMP/smoke-timings"
       - name: Build
         run: dotnet build cross/Capri.Cross.csproj -c Release -o out/linux
       - name: Install a test desktop
@@ -93,14 +222,61 @@ jobs:
       - name: Smoke test
         timeout-minutes: 5
         run: |
-          xvfb-run -a -s "-screen 0 1920x1080x24" bash -c 'openbox & sleep 2; xcompmgr & sleep 1; out/linux/Capri --smoke "$PWD/smoke/linux"' || true
-          cat smoke/linux/smoke-test.txt
-          if grep -q '^FAIL' smoke/linux/smoke-test.txt; then exit 1; fi
-          test "$(grep -c '^PASS' smoke/linux/smoke-test.txt)" -ge 20
+          rm -f smoke/linux/smoke-test.txt
+          rc=0
+          xvfb-run -a -s "-screen 0 1920x1080x24" bash -c 'openbox & sleep 2; xcompmgr & sleep 1; out/linux/Capri --smoke "$PWD/smoke/linux"' || rc=$?
+          bash ci/smoke-gate.sh smoke/linux/smoke-test.txt 20 "$rc"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: smoke-linux
+          path: smoke
+
+  # The same checks on arm64, as on a Raspberry Pi 5. It publishes with the arm64 lock file, so a release builds what ran here.
+  linux-arm64:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Native Linux dependencies
+        run: |
+          if ! getent hosts azure.archive.ubuntu.com > /dev/null; then
+            sudo resolvectl dns "$(ip route show default | awk '{print $5; exit}')" 1.1.1.1 8.8.8.8 && sudo resolvectl flush-caches
+            getent hosts azure.archive.ubuntu.com || echo "azure.archive.ubuntu.com still has no address"
+          fi
+          sudo apt-get update -q && sudo apt-get install -y --no-install-recommends libwayland-dev libxkbcommon-dev libxcb1-dev pkg-config
+      - name: Focused Linux checks
+        run: bash ci/check-linux.sh
+      - name: Build
+        run: bash ci/build-linux.sh "$PWD/out/Capri" linux-arm64
+      - name: Her voice, ears and plan wheels exist for arm64
+        run: |
+          set -e
+          python3 -m pip --version || { sudo apt-get install -y -q --no-install-recommends python3-pip && python3 -m pip --version; }
+          for lock in kokoro-runtime.lock:3.14 asr-requirements.lock:3.11 plan-requirements.lock:3.13; do
+            python3 -m pip download --quiet --disable-pip-version-check --no-deps --require-hashes --only-binary=:all: \
+              --implementation cp --python-version "${lock#*:}" -d "$RUNNER_TEMP/wheels/${lock%%:*}" -r "tools/${lock%%:*}"
+          done
+          ls "$RUNNER_TEMP"/wheels/*
+      - name: Install a test desktop
+        timeout-minutes: 15
+        run: |
+          sudo apt-get update -q
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends xvfb xauth openbox xcompmgr libice6 libsm6 libfontconfig1
+      - name: Smoke test
+        timeout-minutes: 10
+        run: |
+          rm -f smoke/linux-arm64/smoke-test.txt
+          rc=0
+          xvfb-run -a -s "-screen 0 1920x1080x24" bash -c 'openbox & sleep 2; xcompmgr & sleep 1; out/Capri/Capri --smoke "$PWD/smoke/linux-arm64"' || rc=$?
+          bash ci/smoke-gate.sh smoke/linux-arm64/smoke-test.txt 20 "$rc"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-linux-arm64
           path: smoke
 
   mac:
@@ -116,10 +292,10 @@ jobs:
       - name: Smoke test
         timeout-minutes: 8
         run: |
-          out/mac/Capri --smoke "$PWD/smoke/mac" || true
-          cat smoke/mac/smoke-test.txt
-          if grep -q '^FAIL' smoke/mac/smoke-test.txt; then exit 1; fi
-          test "$(grep -c '^PASS' smoke/mac/smoke-test.txt)" -ge 20
+          rm -f smoke/mac/smoke-test.txt
+          rc=0
+          out/mac/Capri --smoke "$PWD/smoke/mac" || rc=$?
+          bash ci/smoke-gate.sh smoke/mac/smoke-test.txt 20 "$rc"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

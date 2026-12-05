@@ -18,6 +18,7 @@ namespace CapriDesktop
         private readonly string path, label, kept;
         private string note;
         private bool uncopied;
+        private bool stuck;
 
         internal SavedList(string path, string label)
         {
@@ -36,12 +37,19 @@ namespace CapriDesktop
 #endif
         }
 
-        internal List<T> Read(Predicate<T> readable)
+        internal List<T> Read(Predicate<T> readable, int most = 0)
         {
             if (!File.Exists(path)) return new List<T>();
             List<T> saved = null;
             Exception error = null;
-            try { using (FileStream input = File.OpenRead(path)) saved = (List<T>)new DataContractJsonSerializer(typeof(List<T>)).ReadObject(input); }
+            try
+            {
+                using (FileStream input = File.OpenRead(path))
+                {
+                    if (most > 0 && input.Length > most) return new List<T>();
+                    saved = (List<T>)new DataContractJsonSerializer(typeof(List<T>)).ReadObject(input);
+                }
+            }
             catch (Exception reading) { error = reading; }
             if (saved == null) saved = new List<T>();
             int count = saved.Count;
@@ -57,7 +65,7 @@ namespace CapriDesktop
 #if CROSS
                     " in " + Path.GetDirectoryName(path) + ".");
 #else
-                    " in %LocalAppData%\\Capri.");
+                    " in " + (Packaged.Is ? Path.GetDirectoryName(path) : "%LocalAppData%\\Capri") + ".");
 #endif
             return saved;
         }
@@ -71,8 +79,16 @@ namespace CapriDesktop
             }
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             string temporary = path + ending;
-            using (FileStream output = File.Create(temporary)) new DataContractJsonSerializer(typeof(List<T>)).WriteObject(output, items);
-            if (File.Exists(path)) File.Replace(temporary, path, null); else File.Move(temporary, path);
+            // An antivirus scan or the search indexer can hold the file she just saved for a moment, and File.Replace then fails
+            // with "Unable to remove the file to be replaced", losing the reminder or website they just asked for. Once a save has
+            // failed for good, later ones try once until one works, so a read-only file doesn't stall her timer's every tick.
+            Exception failed = Files.Retried(stuck ? 1 : 6, 250, delegate
+            {
+                using (FileStream output = File.Create(temporary)) new DataContractJsonSerializer(typeof(List<T>)).WriteObject(output, items);
+                if (File.Exists(path)) File.Replace(temporary, path, null); else File.Move(temporary, path);
+            });
+            stuck = failed != null;
+            if (failed != null) throw failed;
         }
 
         // Her reply, with what happened to the file ahead of it the first time.
