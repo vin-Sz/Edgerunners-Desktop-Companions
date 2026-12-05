@@ -10,3 +10,8 @@
 "Brain.MemoriesPath = Path.Combine(data, "memories.md");" => "Brain.MemoriesPath = Path.Combine(Path.Combine(Path.Combine(data, "characters"), "{character}"), "memories.md");"
 "Brain.TranscriptPath = Path.Combine(data, "transcripts");" => "Brain.TranscriptPath = Path.Combine(Path.Combine(Path.Combine(data, "characters"), "{character}"), "transcripts");"
 "brain.Load(Path.Combine(data, "chat.json"));" => "brain.Load(Path.Combine(ownFolder, "chat.json"));"
+# Capri 0.9.9's shards (Settings > Export and Import shard) read and write her words in the shared folder. These send her
+# personality, notes and memories to her own folder instead. Only the real data folder has a characters folder, so the
+# self-test's shards in temp folders still use theirs.
+"return Path.Combine(folder, name.Substring("her/".Length));" => "string ownWords = Path.Combine(Path.Combine(folder, "characters"), "{character}"); return (name == PersonalityName || name == MemoriesName) && Directory.Exists(ownWords) ? Path.Combine(ownWords, name.Substring("her/".Length)) : Path.Combine(folder, name.Substring("her/".Length));"
+": Path.Combine(herFolder, "me.md");" => ": Path.Combine(Path.Combine(Path.Combine(herFolder, "characters"), "{character}"), "me.md");"
