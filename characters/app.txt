@@ -49,4 +49,6 @@
 "INSTALL CAPRI" => "INSTALL EDGERUNNERS DESKTOP"
 "REMOVE CAPRI" => "REMOVE EDGERUNNERS DESKTOP"
 "CAPRI COULDN'T INSTALL" => "EDGERUNNERS DESKTOP COULDN'T INSTALL"
+# The self-test's check of the installer's update error, whose title the app builds from its name.
+""update-invalid.png", "CAPRI COULDN'T UPDATE"" => ""update-invalid.png", "EDGERUNNERS DESKTOP COULDN'T UPDATE""
 ""CAPRI\n" => ""EDGERUNNERS DESKTOP\n"
