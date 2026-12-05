@@ -5,6 +5,20 @@ Read one when you have 10 minutes. If something doesn't click, ask Claude about 
 
 ---
 
+## 5 Dec: Talia as a companion pack, to compare with her build
+
+**What changed:** `characters/talia/pack/companion.json` and `characters/Make-CompanionPack.ps1`, which zips it with her `personality.md` into `talia.capri-companion`. Import that in plain Capri 0.9.9 or later (Mainframe > CAPRI > Mods) and Capri steps aside for Talia until you turn the pack off.
+
+**What's in it:** her name and her current personality, word for word. **Left out on purpose, because they're yours to write or draw:** her three greetings (morning, late, any other time; without them she says plain ones), her voice, her palette colours and her art. A pack's art has to be Capri's exact sheet sizes, so your shorter 16-frame and double-size sheets wouldn't fit as they are.
+
+**How it compares with her build:** the pack is one small file anyone with Capri can use, and Lachy's updates never clash with it. Her build can change code, so only the build has her own error, refusal and pop-up lines, her name on the installer and settings of her own. In the pack those stay Capri's, and a few of his game, stream and screen-watching prompts still tell the AI it's Capri.
+
+**Not checked:** made and zipped here, not imported into a running Capri.
+
+**One idea worth knowing:** data versus code. A pack is only data (text and pictures) that Capri's code reads, which is why it's safe to share and why it can't do anything Capri's code doesn't already allow. A fork changes the code itself, which is more powerful and more work to keep up to date.
+
+---
+
 ## 5 Dec: about 595 of Lachy's updates come in (his 0.9.9)
 
 **What changed:** nothing of yours. Sync upstream had failed every day since 20 Nov on clashes its script can't fix, so this merge was done by hand on a branch. His 1.0.0 release came out the same day from a separate branch, so it isn't in this one yet.
