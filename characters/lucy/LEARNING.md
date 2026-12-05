@@ -41,6 +41,7 @@ Read one when you have 10 minutes. If something doesn't click, ask Claude about 
 - His new backups (shards) put her personality and notes in Capri's shared folder. Two rules in `characters/own-files.txt` keep them in hers.
 - "Install Edgerunners Desktop" didn't fit his narrower installer button, so the button now just says Install or Remove. The title above it still names the app.
 - His self-test ran from too deep a folder, because of our long repo name, so `ci.yml` runs it from the short temp folder again.
+- His installer cuts "Capri " off its error titles by counting six letters, so bug-report details said "nners Desktop couldn't update". `characters/app.txt` now cuts the app's own name. A few self-test checks also needed the app's or Talia's name.
 - Eight swap rules no longer matched his reworded code, including where her chat history is saved, the app's autostart name and the sitting frame-rate rule. They're updated. Two frame rules are gone because his code now does the same thing itself.
 
 **One for you:** he added new lines to two of Capri's sets (six and three): being thrown ("I'm a gremlin, not a grenade!") and starting Cyberpunk ("Mind if I ride along in your head?"). Her build still uses only her five and three, so none of his new lines come out of her mouth. If you want more of hers there, the riding-in-your-head ones are a natural fit for her and Capri's history.
