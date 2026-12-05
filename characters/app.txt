@@ -41,6 +41,9 @@
 "removing Capri again" => "removing Edgerunners Desktop again"
 "Making a little room for Capri" => "Making a little room for Edgerunners Desktop"
 "Open Capri when finished" => "Open Edgerunners Desktop when finished"
+# The installer's button is only wide enough for a short name (the self-test checks it fits), so it says just Install or
+# Remove. The title above it still names the app. This line has to come before the one after it.
+"primary.Text = removing ? "Remove Capri" : "Install Capri";" => "primary.Text = removing ? "Remove" : "Install";"
 "Install Capri" => "Install Edgerunners Desktop"
 "Remove Capri" => "Remove Edgerunners Desktop"
 "INSTALL CAPRI" => "INSTALL EDGERUNNERS DESKTOP"
